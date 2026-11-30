@@ -8,11 +8,12 @@ select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["db_setup", "garmin_sync", "llm_engine"]
+known-first-party = ["db_setup", "garmin_sync", "llm_engine", "secrets_store", "web_dashboard"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 [tool.ruff.lint.per-file-ignores]
-# main.py must call load_dotenv() before importing modules that read env vars at import time.
+# Entrypoints must call load_dotenv() before importing modules that read env vars at import time.
 "main.py" = ["E402"]
+"web_dashboard.py" = ["E402"]

@@ -25,6 +25,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 import db_setup
 import garmin_sync
 import llm_engine
+import secrets_store
 
 
 def _configure_logging() -> None:
@@ -381,9 +382,12 @@ async def ask(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def main() -> None:
-    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    token = secrets_store.get_secret("TELEGRAM_BOT_TOKEN")
     if not token:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN must be set in the environment.")
+        raise RuntimeError(
+            "TELEGRAM_BOT_TOKEN not found in OS Keychain or environment. "
+            "Run `python secrets_store.py setup` to configure it securely."
+        )
 
     db_setup.init_db()
 

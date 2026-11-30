@@ -43,6 +43,8 @@ from garminconnect.workout import (
     create_strength_timed_step,
 )
 
+import secrets_store
+
 PROJECT = Path(__file__).resolve().parent
 load_dotenv(PROJECT / ".env")
 OUT = PROJECT / "workouts_out"  # JSON copies of what was built (git-ignored)
@@ -217,7 +219,10 @@ def summarize(date: str, w) -> str:
 
 
 def login() -> Garmin:
-    client = Garmin(email=os.getenv("GARMIN_EMAIL"), password=os.getenv("GARMIN_PASSWORD"))
+    client = Garmin(
+        email=secrets_store.get_secret("GARMIN_EMAIL"),
+        password=secrets_store.get_secret("GARMIN_PASSWORD"),
+    )
     client.login(os.path.expanduser(os.getenv("GARMIN_TOKEN_STORE", "~/.garminconnect")))
     return client
 

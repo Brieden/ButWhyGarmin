@@ -42,6 +42,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from garminconnect import Garmin
 
+import secrets_store
+
 try:
     from garminconnect import GarminConnectTooManyRequestsError
 except ImportError:  # pragma: no cover
@@ -70,8 +72,8 @@ def _mfa():
 
 def login() -> Garmin:
     client = Garmin(
-        email=os.getenv("GARMIN_EMAIL"),
-        password=os.getenv("GARMIN_PASSWORD"),
+        email=secrets_store.get_secret("GARMIN_EMAIL"),
+        password=secrets_store.get_secret("GARMIN_PASSWORD"),
         prompt_mfa=_mfa,
     )
     client.login(TOKEN_STORE)
