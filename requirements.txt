@@ -1,0 +1,4 @@
+python-telegram-bot>=20.7
+garminconnect>=0.3.21
+google-genai>=1.0.0
+python-dotenv>=1.0.1
