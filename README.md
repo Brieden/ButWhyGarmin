@@ -66,31 +66,47 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 cp .env.example .env
-# edit .env (see below)
+# edit .env for non-sensitive settings (e.g. TELEGRAM_ALLOWED_CHAT_IDS)
+
+# Store secrets in your OS Keychain (macOS Keychain / SecretService / Windows Locker)
+# and authenticate Garmin once without saving your password on disk:
+python secrets_store.py setup
 
 python main.py
 ```
 
 Then open your bot in Telegram, send `/start`, then `/dataupdate`.
 
-### Configuration
+### Configuration & Secrets
 
-Everything is configured via environment variables (a `.env` file is loaded automatically).
+Non-sensitive settings are configured via environment variables (or `.env`). Secrets (`TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, and optionally `GARMIN_EMAIL`/`GARMIN_PASSWORD`) are resolved from:
+
+1. **Environment variables** (if set — convenient for headless servers, Docker, systemd, or `op run`)
+2. **OS Keychain** via `keyring` (recommended for local use — encrypted at rest, never stored in plaintext in `.env`)
+
+Run `python secrets_store.py setup` to store your Telegram and Gemini keys in the OS Keychain and cache your Garmin session tokens without ever saving your Garmin password. Other helpful commands:
+
+```bash
+python secrets_store.py status          # see where each secret is loaded from (never prints values)
+python secrets_store.py garmin-login    # re-authenticate Garmin interactively when tokens expire
+python secrets_store.py set GEMINI_API_KEY
+python secrets_store.py delete GEMINI_API_KEY
+python secrets_store.py clear           # remove all stored secrets from OS Keychain
+```
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `GARMIN_EMAIL`, `GARMIN_PASSWORD` | yes | Your Garmin Connect login. |
-| `GARMIN_TOKEN_STORE` | no | Where the session tokens are cached (default `~/.garminconnect`). After the first login you are not asked for credentials/MFA again until the tokens expire. |
+| `GARMIN_EMAIL`, `GARMIN_PASSWORD` | initial login only | Not needed once session tokens are cached via `python secrets_store.py garmin-login`. Optional in Keychain/env for automatic re-login. |
+| `GARMIN_TOKEN_STORE` | no | Where the session tokens are cached with `0600` permissions (default `~/.garminconnect`). After the first login you are not asked for credentials/MFA again until the tokens expire. |
 | `GARMIN_MFA_CODE` | no | Only for a non-interactive first login with MFA enabled. Otherwise you are prompted on stdin. |
-| `TELEGRAM_BOT_TOKEN` | yes | Create a bot with [@BotFather](https://t.me/BotFather). |
+| `TELEGRAM_BOT_TOKEN` | yes (Keychain or env) | Create a bot with [@BotFather](https://t.me/BotFather). |
 | `TELEGRAM_ALLOWED_CHAT_IDS` | **strongly recommended** | Comma-separated Telegram chat IDs that may use the bot. |
-| `GEMINI_API_KEY` | yes | Get one at [Google AI Studio](https://aistudio.google.com/apikey). |
-| `GEMINI_MODEL` | no | Default `gemini-2.5-flash`. |
+| `GEMINI_API_KEY` | yes (Keychain or env) | Get one at [Google AI Studio](https://aistudio.google.com/apikey). |
+| `GEMINI_MODEL` | no | Default `gemini-3.5-flash`. |
 | `DATABASE_PATH` | no | Default `garmin_data.db`. |
 | `LOG_LEVEL`, `LOG_FILE` | no | Default `INFO` and `bot.log` (rotating, 5 MB × 3). Empty `LOG_FILE` = console only. |
 
-**First login:** run `python garmin_sync.py` once in a terminal. If your account uses MFA you can enter the
-code interactively; the tokens are then cached so the bot can run unattended.
+**First login:** run `python secrets_store.py setup` (or `python secrets_store.py garmin-login`) once in a terminal. If your account uses MFA you can enter the code interactively; the OAuth tokens are cached with owner-only permissions (`0600`) so the bot can run unattended without storing your Garmin password.
 
 **Finding your chat ID:** message [@userinfobot](https://t.me/userinfobot) on Telegram – it replies with your numeric ID. Alternatively, send your bot a message while the allowlist is set to something else: the rejection is logged with the sender's `chat_id`.
 
@@ -130,6 +146,17 @@ Design notes:
   are kept raw and flagged to the LLM as "unlabeled".
 
 ## Optional scripts
+
+### Local web dashboard
+
+Browse your synced Garmin data, interactive trend charts, race predictions, personal records, and query Gemini directly from your browser:
+
+```bash
+python web_dashboard.py                 # http://127.0.0.1:8765
+python web_dashboard.py --port 8000     # custom port
+```
+
+Binds to `127.0.0.1` only (localhost) and reads straight from `garmin_data.db`.
 
 ### Bulk export
 

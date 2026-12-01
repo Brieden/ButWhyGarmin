@@ -37,6 +37,7 @@ except ImportError:  # pragma: no cover - defensive import for older/newer versi
         GarminConnectTooManyRequestsError
     ) = Exception
 
+import secrets_store
 from db_setup import DB_PATH, get_connection
 
 logger = logging.getLogger(__name__)
@@ -87,21 +88,28 @@ def _prompt_mfa() -> str:
     return input("Enter Garmin Connect MFA code: ")
 
 
+def _resolve_token_store() -> str:
+    return os.path.expanduser(os.getenv("GARMIN_TOKEN_STORE") or TOKEN_STORE)
+
+
 def get_client() -> Garmin:
     """Authenticate against Garmin Connect, resuming a cached session if possible."""
-    email = os.getenv("GARMIN_EMAIL")
-    password = os.getenv("GARMIN_PASSWORD")
-    if not email or not password:
-        raise GarminSyncError(
-            "GARMIN_EMAIL and GARMIN_PASSWORD must be set in the environment."
-        )
+    email = secrets_store.get_secret("GARMIN_EMAIL")
+    password = secrets_store.get_secret("GARMIN_PASSWORD")
+    token_store = _resolve_token_store()
 
     client = Garmin(email=email, password=password, prompt_mfa=_prompt_mfa)
     try:
-        # login() tries to resume tokens from TOKEN_STORE first; only falls
-        # back to a full email/password (+ MFA) login if that fails.
-        client.login(TOKEN_STORE)
+        # login() tries to resume tokens from token_store first without needing
+        # email/password; only falls back to a full credential (+ MFA) login if
+        # cached tokens are missing or rejected.
+        client.login(token_store)
     except (GarminConnectAuthenticationError, GarminConnectConnectionError) as exc:
+        if not email or not password:
+            raise GarminSyncError(
+                "Garmin Connect session is missing or expired and no credentials are stored. "
+                "Run `python secrets_store.py garmin-login` to authenticate interactively."
+            ) from exc
         raise GarminSyncError(f"Garmin Connect login failed: {exc}") from exc
     return client
 
@@ -641,6 +649,9 @@ def run_full_sync(db_path: str = DB_PATH, progress_callback=None) -> dict:
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
     result = run_full_sync()
     print(result)

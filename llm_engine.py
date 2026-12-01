@@ -17,12 +17,13 @@ import os
 from google import genai
 from google.genai import errors, types
 
+import secrets_store
 from db_setup import DB_PATH, get_connection
 from garmin_sync import PR_TYPE_LABELS
 
 logger = logging.getLogger(__name__)
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 SYSTEM_PROMPT = (
     "You are an expert exercise physiologist. Use the provided metrics to "
@@ -34,12 +35,15 @@ _client = None
 
 
 def _get_client() -> genai.Client:
-    """Lazily construct a single shared client (reads GEMINI_API_KEY from env)."""
+    """Lazily construct a single shared client (reads GEMINI_API_KEY from env or Keychain)."""
     global _client
     if _client is None:
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = secrets_store.get_secret("GEMINI_API_KEY")
         if not api_key:
-            raise RuntimeError("GEMINI_API_KEY must be set in the environment.")
+            raise RuntimeError(
+                "GEMINI_API_KEY not found in OS Keychain or environment. "
+                "Run `python secrets_store.py setup` to configure it securely."
+            )
         _client = genai.Client(api_key=api_key)
     return _client
 
